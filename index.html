@@ -1,0 +1,2518 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="./logopondok.png">
+<title>Absensi Siswa - SD Islam Al Aziziyah</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/html5-qrcode"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5f9;color:#1e293b}
+header{background:#075985;color:white;padding:12px;text-align:center}
+header img{width:165px;height:165px;object-fit:contain}
+header h2{margin:5px;font-size:21px}
+header p{margin:4px;font-size:13px}
+.container{max-width:1100px;margin:auto;padding:15px}
+.card{background:white;border-radius:12px;padding:18px;margin-bottom:15px;box-shadow:0 2px 8px #00000010}
+h3{margin-top:0;color:#075985}
+input,select,button{font:inherit}
+input,select{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:7px;margin:5px 0 12px;background:white}
+button{border:0;padding:10px 14px;border-radius:7px;background:#0284c7;color:white;cursor:pointer;margin:3px}
+button:hover{opacity:.88}
+button:disabled{opacity:.5;cursor:not-allowed}
+.green{background:#16a34a}
+.red{background:#dc2626}
+.orange{background:#ea580c}
+.gray{background:#64748b}
+.hidden{display:none!important}
+.tabs{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:15px}
+.tabs button{flex:1;min-width:100px}
+.tabs button.active{background:#075985;outline:2px solid #7dd3fc}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:9px;border:1px solid #e2e8f0;text-align:left}
+th{background:#e0f2fe}
+.table-wrap{overflow-x:auto}
+.status{font-weight:bold}
+#reader{max-width:450px;margin:15px auto}
+#reader video{max-width:100%;border-radius:8px}
+.notice{padding:10px;border-radius:7px;background:#e0f2fe;margin:10px 0}
+.small{font-size:12px;color:#64748b}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.stat{padding:15px;border-radius:9px;background:#e0f2fe}
+.stat strong{font-size:24px;display:block;color:#075985}
+footer{text-align:center;padding:20px;color:#64748b;font-size:12px}
+
+@media(max-width:600px){
+ .container{padding:9px}
+ .card{padding:13px}
+ header h2{font-size:17px}
+ .stats{grid-template-columns:1fr}
+ .tabs button{min-width:75px;font-size:12px}
+ button{padding:9px 11px;font-size:13px}
+ table{font-size:12px}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<img src="./logopondok.png" alt="Logo sekolah">
+<h2>ABSENSI SISWA BERBASIS QR CODE</h2>
+<p>SD ISLAM AL AZIZIYAH</p>
+<p>Semester Genap | Tahun Ajaran 2026-2027</p>
+</header>
+
+<div class="container">
+
+<div id="loginPanel" class="card">
+<h3>Login Guru</h3>
+<label>Email</label>
+<input type="email" id="email" placeholder="Masukkan email">
+<label>Password</label>
+<input type="password" id="password" placeholder="Masukkan password">
+<button id="loginBtn" class="green" style="width:100%">LOGIN</button>
+<p id="loginMessage" class="small"></p>
+</div>
+
+<div id="appPanel" class="hidden">
+
+<div class="card">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+<div>
+<strong id="teacherName">Guru</strong>
+<div class="small">Guru SD Islam Al Aziziyah</div>
+</div>
+<button id="logoutBtn" class="red">Keluar</button>
+</div>
+</div>
+
+<div class="tabs">
+<button data-tab="dashboard" class="active">Beranda</button>
+<button data-tab="students">Data Siswa</button>
+<button data-tab="scanner">Scan QR</button>
+<button data-tab="manual">Absensi Manual</button>
+<button data-tab="report">Rekap Absensi</button>
+<button data-tab="tasks">Pengumpulan Tugas</button>
+</div>
+
+<section id="dashboard" class="tabSection">
+<div class="card">
+<h3>Dashboard Absensi</h3>
+<div class="notice">Selamat datang di aplikasi Absensi QR Kode Siswa SD Islam Al Aziziyah.</div>
+<p>Tanggal: <strong id="dashboardDate"></strong></p>
+<div class="stats">
+<div class="stat">Total Siswa<strong id="totalStudents">0</strong></div>
+<div class="stat">Sudah Absen<strong id="totalAttendance">0</strong></div>
+<div class="stat">Belum Absen<strong id="notAttendance">0</strong></div>
+</div>
+</div>
+</section>
+
+<section id="students" class="tabSection hidden">
+
+<div class="card">
+<h3>Tambah Data Siswa</h3>
+<label>Nama Siswa</label>
+<input id="studentName" placeholder="Nama lengkap siswa">
+<label>Kelas</label>
+<select id="studentClass"><option value="">Pilih kelas</option></select>
+<label>NIS</label>
+<input id="studentNis" placeholder="Nomor Induk Siswa">
+<button id="addStudentBtn" class="green">Simpan Siswa</button>
+<p id="studentMessage" class="small"></p>
+</div>
+
+<div class="card">
+<h3>Impor Data Siswa dari Excel</h3>
+<p class="small">Gunakan kolom Nama, Kelas, dan NIS.</p>
+<input type="file" id="excelFile" accept=".xlsx,.xls,.csv">
+<button id="importBtn">Impor Data</button>
+</div>
+
+<div class="card">
+<h3>Daftar Siswa</h3>
+<input id="searchStudent" placeholder="Cari nama, kelas, atau NIS...">
+<label>Pilih Kelas untuk Download QR</label>
+<select id="qrClass"><option value="">Pilih Kelas</option></select>
+<button id="downloadAllQR" class="green" style="width:100%">Download QR Per Kelas (PDF)</button>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>No</th><th>Nama</th><th>Kelas</th><th>NIS</th><th>Aksi</th></tr>
+</thead>
+<tbody id="studentTable"></tbody>
+</table>
+</div>
+</div>
+
+</section>
+
+<section id="scanner" class="tabSection hidden">
+<div class="card">
+<h3>Scan QR Code Siswa</h3>
+<p class="small">Izinkan akses kamera. Gunakan HTTPS.</p>
+<button id="startScanBtn" class="green">Mulai Scan</button>
+<button id="stopScanBtn" class="red">Hentikan Kamera</button>
+<div id="reader"></div>
+<div id="scanMessage" class="notice">Kamera belum diaktifkan.</div>
+</div>
+</section>
+
+<section id="manual" class="tabSection hidden">
+<div class="card">
+<h3>Absensi Manual</h3>
+<label>Pilih Siswa</label>
+<select id="manualStudent"><option value="">Pilih siswa</option></select>
+<label>Status Kehadiran</label>
+<select id="manualStatus">
+<option value="Hadir">Hadir</option>
+<option value="Izin">Izin</option>
+<option value="Sakit">Sakit</option>
+<option value="Alpa">Alpa</option>
+</select>
+<button id="saveManualBtn" class="green">Simpan Absensi</button>
+</div>
+</section>
+
+<section id="report" class="tabSection hidden">
+
+<div class="card">
+<h3>Rekap Absensi Harian</h3>
+<label>Tanggal</label>
+<input type="date" id="filterDate">
+<label>Kelas</label>
+<select id="filterClass"><option value="">Semua Kelas</option></select>
+<button id="filterBtn">Tampilkan Rekap Harian</button>
+<button id="exportBtn" class="green">Ekspor CSV</button>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>No</th><th>Nama</th><th>Kelas</th><th>NIS</th><th>Status</th></tr>
+</thead>
+<tbody id="reportTable"></tbody>
+</table>
+</div>
+<p class="small" id="reportInfo"></p>
+</div>
+
+<div class="card">
+<h3>Rekap Absensi Per Bulan</h3>
+<p class="small">Pilih bulan dan kelas untuk melihat jumlah kehadiran setiap siswa.</p>
+<label>Bulan dan Tahun</label>
+<input type="month" id="filterMonth">
+<label>Kelas</label>
+<select id="monthlyClass"><option value="">Semua Kelas</option></select>
+<button id="monthlyFilterBtn">Tampilkan Rekap Bulanan</button>
+<button id="monthlyExportBtn" class="green">Download Excel Bulanan</button>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>No</th><th>Nama Siswa</th><th>Kelas</th><th>NIS</th>
+<th>Hadir</th><th>Izin</th><th>Sakit</th><th>Alpa</th>
+</tr>
+</thead>
+<tbody id="monthlyReportTable"></tbody>
+</table>
+</div>
+<p class="small" id="monthlyReportInfo"></p>
+</div>
+
+</section>
+
+<section id="tasks" class="tabSection hidden">
+
+<div class="card">
+<h3>Pengumpulan Tugas Siswa</h3>
+<div class="notice">Pilih nama tugas, tanggal, dan kelas untuk memeriksa status pengumpulan tugas siswa.</div>
+
+<label>Nama Tugas / Materi</label>
+<input id="taskTitle" placeholder="Contoh: Bahasa Inggris - Unit 1">
+
+<label>Tanggal Tugas</label>
+<input type="date" id="taskDate">
+
+<label>Kelas</label>
+<select id="taskClass"><option value="">Pilih kelas</option></select>
+
+<button id="loadTaskBtn" class="green">Tampilkan Daftar Siswa</button>
+</div>
+
+<div class="card">
+<h3>Ringkasan Pengumpulan</h3>
+<div class="stats">
+<div class="stat">Total Siswa<strong id="taskTotal">0</strong></div>
+<div class="stat">Sudah Mengumpulkan<strong id="taskDone">0</strong></div>
+<div class="stat">Belum Mengumpulkan<strong id="taskNotDone">0</strong></div>
+</div>
+</div>
+
+<div class="card">
+<h3>Daftar Status Tugas</h3>
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>No</th><th>Nama Siswa</th><th>Kelas</th><th>NIS</th><th>Status</th><th>Aksi</th>
+</tr>
+</thead>
+<tbody id="taskTable">
+<tr><td colspan="6">Pilih tugas dan kelas terlebih dahulu.</td></tr>
+</tbody>
+</table>
+</div>
+
+<p class="small" id="taskInfo"></p>
+
+<button id="exportTaskExcelBtn" class="green">Download Rekap Tugas Excel</button>
+<button id="previewTaskPdfBtn" class="green">Preview PDF Tugas</button>
+<button id="exportTaskPdfBtn" class="red">Download Rekap Tugas PDF</button>
+</div>
+
+</section>
+
+</div>
+</div>
+
+<footer>SD Islam Al Aziziyah | Rahmad Mayadi | Aplikasi Absensi QR Siswa | 2027</footer>
+
+<script>
+"use strict";
+
+/* =====================================================
+   KONFIGURASI SUPABASE
+===================================================== */
+
+const SUPABASE_URL="https://eupamluxdwccgrwwiyuz.supabase.co";
+const SUPABASE_KEY="sb_publishable_xLMLFUlY79BhAQfiA2h8Vg_aBEUutxZ";
+
+if(!window.supabase){
+ alert("Library Supabase gagal dimuat. Periksa koneksi internet.");
+ throw new Error("Supabase tidak tersedia.");
+}
+
+const client=window.supabase.createClient(
+ SUPABASE_URL,
+ SUPABASE_KEY,
+ {
+  auth:{
+   persistSession:true,
+   autoRefreshToken:true,
+   detectSessionInUrl:true
+  }
+ }
+);
+
+let currentUser=null;
+let currentProfile=null;
+
+let students=[];
+let todayRecords=[];
+let reportRows=[];
+let monthlyRows=[];
+let taskRows=[];
+
+let html5QrCode=null;
+let scannerRunning=false;
+let scannerStarting=false;
+let scanProcessing=false;
+let lastScanned="";
+let lastScanTime=0;
+
+const el=id=>document.getElementById(id);
+
+const CLASSES=[];
+for(let i=1;i<=6;i++){
+ for(let c of ["A","B","C"]){
+  CLASSES.push(i+c);
+ }
+}
+
+/* =====================================================
+   FUNGSI UMUM
+===================================================== */
+
+function fillClassSelects(){
+ ["studentClass","qrClass","filterClass","monthlyClass","taskClass"].forEach(id=>{
+  const select=el(id);
+  const first=select.options[0];
+
+  select.innerHTML="";
+  select.appendChild(first);
+
+  CLASSES.forEach(k=>{
+   const o=document.createElement("option");
+   o.value=k;
+   o.textContent=k;
+   select.appendChild(o);
+  });
+ });
+}
+
+function todayLocal(){
+ const d=new Date();
+ return new Date(
+  d.getTime()-d.getTimezoneOffset()*60000
+ ).toISOString().slice(0,10);
+}
+
+function formatDate(date){
+ return new Date(date+"T00:00:00").toLocaleDateString(
+  "id-ID",
+  {
+   day:"numeric",
+   month:"long",
+   year:"numeric"
+  }
+ );
+}
+
+function normalizeClass(value){
+ return String(value||"")
+  .normalize("NFKC")
+  .toLowerCase()
+  .replace(/kelas/g,"")
+  .replace(/[^a-z0-9]/g,"");
+}
+
+function escapeHTML(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;",
+  "<":"&lt;",
+  ">":"&gt;",
+  '"':"&quot;",
+  "'":"&#39;"
+ }[c]));
+}
+
+function showMessage(id,message,isError=false){
+ const node=el(id);
+
+ if(node){
+  node.textContent=message;
+  node.style.color=isError?"#dc2626":"#166534";
+ }
+}
+
+function setBusy(button,busy,text){
+ if(!button)return;
+
+ if(busy){
+  if(!button.disabled){
+   button.dataset.oldText=button.textContent;
+  }
+
+  button.disabled=true;
+  button.textContent=text||"Memproses...";
+ }else{
+  button.disabled=false;
+  button.textContent=button.dataset.oldText||button.textContent;
+ }
+}
+
+function wait(ms){
+ return new Promise(resolve=>setTimeout(resolve,ms));
+}
+
+function checkLogin(){
+ if(!currentUser){
+  throw new Error("Silakan login kembali.");
+ }
+}
+
+/* =====================================================
+   LOGIN
+===================================================== */
+
+async function login(){
+ const email=el("email").value.trim();
+ const password=el("password").value;
+
+ if(!email||!password){
+  showMessage("loginMessage","Email dan password wajib diisi.",true);
+  return;
+ }
+
+ const button=el("loginBtn");
+ setBusy(button,true,"Sedang masuk...");
+
+ try{
+  const {data,error}=await client.auth.signInWithPassword({
+   email,
+   password
+  });
+
+  if(error)throw error;
+
+  currentUser=data.user;
+
+  try{
+   await showApp();
+   showMessage("loginMessage","Login berhasil.");
+  }catch(e){
+   console.error(e);
+
+   el("appPanel").classList.add("hidden");
+   el("loginPanel").classList.remove("hidden");
+
+   showMessage(
+    "loginMessage",
+    "Login berhasil, tetapi data gagal dimuat: "+e.message,
+    true
+   );
+  }
+
+ }catch(e){
+  showMessage("loginMessage","Gagal login: "+e.message,true);
+ }finally{
+  setBusy(button,false);
+ }
+}
+
+async function showApp(){
+ checkLogin();
+
+ let namaGuru="";
+ currentProfile=null;
+
+ const metadata=currentUser.user_metadata||{};
+
+ namaGuru=
+  metadata.full_name||
+  metadata.name||
+  metadata.nama||
+  "";
+
+ try{
+  const {data,error}=await client
+   .from("profiles")
+   .select("id,nama")
+   .eq("id",currentUser.id)
+   .maybeSingle();
+
+  if(error){
+   console.warn("Profil:",error.message);
+  }else if(data){
+   currentProfile=data;
+
+   if(data.nama){
+    namaGuru=data.nama.trim();
+   }
+  }
+ }catch(e){
+  console.warn(e);
+ }
+
+ if(!namaGuru){
+  namaGuru=currentUser.email||"Guru";
+ }
+
+ el("teacherName").textContent=namaGuru;
+
+ el("loginPanel").classList.add("hidden");
+ el("appPanel").classList.remove("hidden");
+
+ await loadData();
+ await openTab("dashboard");
+}
+
+async function logout(){
+ try{
+  await stopScanner();
+
+  const {error}=await client.auth.signOut();
+
+  if(error)throw error;
+
+  currentUser=null;
+  currentProfile=null;
+
+  students=[];
+  todayRecords=[];
+  reportRows=[];
+  monthlyRows=[];
+  taskRows=[];
+
+  el("appPanel").classList.add("hidden");
+  el("loginPanel").classList.remove("hidden");
+  el("password").value="";
+
+  showMessage("loginMessage","Berhasil keluar.");
+
+ }catch(e){
+  alert("Gagal keluar: "+e.message);
+ }
+}
+
+/* =====================================================
+   LOAD DATA
+===================================================== */
+
+async function loadData(){
+ checkLogin();
+
+ const userId=currentUser.id;
+
+ const [sr,ar]=await Promise.all([
+  client
+   .from("students")
+   .select("*")
+   .eq("teacher_id",userId)
+   .order("nama"),
+
+  client
+   .from("attendance")
+   .select("*")
+   .eq("teacher_id",userId)
+   .eq("tanggal",todayLocal())
+ ]);
+
+ if(sr.error){
+  throw new Error("Data siswa: "+sr.error.message);
+ }
+
+ if(ar.error){
+  throw new Error("Data absensi: "+ar.error.message);
+ }
+
+ students=sr.data||[];
+ todayRecords=ar.data||[];
+
+ renderStudents();
+ renderManualOptions();
+ updateDashboard();
+
+ await loadReport();
+}
+
+function updateDashboard(){
+ const attended=new Set(
+  todayRecords.map(r=>String(r.student_id))
+ );
+
+ el("totalStudents").textContent=students.length;
+ el("totalAttendance").textContent=attended.size;
+
+ el("notAttendance").textContent=Math.max(
+  0,
+  students.length-attended.size
+ );
+
+ el("dashboardDate").textContent=formatDate(todayLocal());
+}
+
+/* =====================================================
+   DATA SISWA
+===================================================== */
+
+function renderStudents(){
+ const search=el("searchStudent").value.trim().toLowerCase();
+
+ const filtered=students.filter(s=>
+  [s.nama,s.kelas,s.nis].some(v=>
+   String(v||"").toLowerCase().includes(search)
+  )
+ );
+
+ el("studentTable").innerHTML=filtered.map((s,i)=>`
+  <tr>
+   <td>${i+1}</td>
+   <td>${escapeHTML(s.nama)}</td>
+   <td>${escapeHTML(s.kelas)}</td>
+   <td>${escapeHTML(s.nis)}</td>
+   <td>
+    <button data-action="qr" data-id="${escapeHTML(s.id)}">QR</button>
+    <button class="red" data-action="delete" data-id="${escapeHTML(s.id)}">Hapus</button>
+   </td>
+  </tr>
+ `).join("")||`
+  <tr><td colspan="5">Belum ada data siswa.</td></tr>
+ `;
+}
+
+function renderManualOptions(){
+ el("manualStudent").innerHTML=
+  '<option value="">Pilih siswa</option>'+
+  students.map(s=>`
+   <option value="${escapeHTML(s.id)}">
+    ${escapeHTML(s.nama)} - ${escapeHTML(s.kelas)}
+   </option>
+  `).join("");
+}
+
+async function addStudent(){
+ checkLogin();
+
+ const nama=el("studentName").value.trim();
+ const kelas=el("studentClass").value;
+ const nis=el("studentNis").value.trim();
+
+ if(!nama||!kelas||!nis){
+  alert("Lengkapi nama, kelas, dan NIS.");
+  return;
+ }
+
+ if(students.some(s=>String(s.nis).trim()===nis)){
+  alert("NIS sudah terdaftar.");
+  return;
+ }
+
+ const button=el("addStudentBtn");
+ setBusy(button,true,"Menyimpan...");
+
+ try{
+  const {error}=await client
+   .from("students")
+   .insert({
+    teacher_id:currentUser.id,
+    nama,
+    kelas,
+    nis
+   });
+
+  if(error)throw error;
+
+  el("studentName").value="";
+  el("studentClass").value="";
+  el("studentNis").value="";
+
+  await loadData();
+
+  showMessage("studentMessage","Data siswa berhasil disimpan.");
+
+ }catch(e){
+  alert("Gagal menyimpan siswa: "+e.message);
+ }finally{
+  setBusy(button,false);
+ }
+}
+
+async function deleteStudent(id){
+ checkLogin();
+
+ const student=students.find(s=>String(s.id)===String(id));
+
+ if(!student||!confirm("Hapus data siswa "+student.nama+"?")){
+  return;
+ }
+
+ try{
+  const {error}=await client
+   .from("students")
+   .delete()
+   .eq("id",id)
+   .eq("teacher_id",currentUser.id);
+
+  if(error)throw error;
+
+  await loadData();
+
+  alert("Data siswa berhasil dihapus.");
+
+ }catch(e){
+  alert("Gagal menghapus: "+e.message);
+ }
+}
+
+/* =====================================================
+   QR INDIVIDUAL
+===================================================== */
+
+function showQR(id){
+ const s=students.find(x=>String(x.id)===String(id));
+
+ if(!s)return;
+
+ const win=window.open("","_blank");
+
+ if(!win){
+  alert("Izinkan pop-up browser untuk membuka QR.");
+  return;
+ }
+
+ const payload="ABSENSI:"+s.id;
+
+ win.document.write(`
+  <!DOCTYPE html>
+  <html>
+  <head>
+   <meta charset="UTF-8">
+   <title>QR Siswa</title>
+   <style>
+    body{
+     font-family:Arial;
+     text-align:center;
+     padding:25px;
+    }
+    #qr{
+     display:flex;
+     justify-content:center;
+     margin:20px;
+    }
+    button{
+     padding:12px 20px;
+     cursor:pointer;
+    }
+   </style>
+  </head>
+  <body>
+   <h2>SD ISLAM AL AZIZIYAH</h2>
+   <h3>${escapeHTML(s.nama)}</h3>
+   <p>Kelas: ${escapeHTML(s.kelas)}</p>
+   <p>NIS: ${escapeHTML(s.nis)}</p>
+   <div id="qr"></div>
+   <p>QR CODE ABSENSI SISWA</p>
+   <button onclick="window.print()">Cetak QR</button>
+
+   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>
+
+   <script>
+    new QRCode(
+     document.getElementById("qr"),
+     {
+      text:${JSON.stringify(payload)},
+      width:220,
+      height:220
+     }
+    );
+   <\/script>
+  </body>
+  </html>
+ `);
+
+ win.document.close();
+}
+
+/* =====================================================
+   DOWNLOAD QR PDF PER KELAS
+===================================================== */
+
+async function downloadAllPDF(){
+ const button=el("downloadAllQR");
+
+ try{
+  checkLogin();
+
+  const selectedClass=el("qrClass").value;
+
+  if(!selectedClass){
+   alert("Pilih kelas terlebih dahulu!");
+   return;
+  }
+
+  if(!window.jspdf||!window.QRCode){
+   alert("Library PDF atau QR belum dimuat.");
+   return;
+  }
+
+  const list=students.filter(s=>
+   normalizeClass(s.kelas)===normalizeClass(selectedClass)
+  );
+
+  if(!list.length){
+   alert("Belum ada siswa di kelas "+selectedClass+".");
+   return;
+  }
+
+  setBusy(button,true,"Membuat QR...");
+
+  const {jsPDF}=window.jspdf;
+  const pdf=new jsPDF("p","mm","a4");
+
+  async function createQR(text){
+   const box=document.createElement("div");
+
+   box.style.position="fixed";
+   box.style.left="-9999px";
+
+   document.body.appendChild(box);
+
+   try{
+    new QRCode(box,{
+     text,
+     width:400,
+     height:400,
+     correctLevel:QRCode.CorrectLevel.H
+    });
+
+    for(let i=0;i<40;i++){
+     await wait(100);
+
+     const canvas=box.querySelector("canvas");
+
+     if(canvas){
+      return canvas.toDataURL("image/png");
+     }
+
+     const img=box.querySelector("img");
+
+     if(img&&img.complete&&img.naturalWidth){
+      const c=document.createElement("canvas");
+
+      c.width=img.naturalWidth;
+      c.height=img.naturalHeight;
+
+      c.getContext("2d").drawImage(img,0,0);
+
+      return c.toDataURL("image/png");
+     }
+    }
+
+    throw new Error("Gagal membuat QR.");
+
+   }finally{
+    box.remove();
+   }
+  }
+
+  for(let i=0;i<list.length;i++){
+   const s=list[i];
+
+   if(i>0&&i%6===0){
+    pdf.addPage();
+   }
+
+   const pos=i%6;
+   const col=pos%2;
+   const row=Math.floor(pos/2);
+
+   const x=12+col*93;
+   const y=12+row*91;
+
+   pdf.setDrawColor(180);
+   pdf.roundedRect(x,y,89,87,3,3);
+
+   pdf.setFont("helvetica","bold");
+   pdf.setFontSize(11);
+
+   pdf.text(
+    "SD ISLAM AL AZIZIYAH",
+    x+44.5,
+    y+9,
+    {align:"center"}
+   );
+
+   const qr=await createQR("ABSENSI:"+s.id);
+
+   pdf.addImage(qr,"PNG",x+22,y+13,45,45);
+
+   pdf.setFontSize(10);
+
+   pdf.text(
+    String(s.nama||"-"),
+    x+44.5,
+    y+66,
+    {align:"center",maxWidth:78}
+   );
+
+   pdf.setFont("helvetica","normal");
+   pdf.setFontSize(9);
+
+   pdf.text(
+    "Kelas: "+String(s.kelas||"-"),
+    x+44.5,
+    y+73,
+    {align:"center"}
+   );
+
+   pdf.text(
+    "NIS: "+String(s.nis||"-"),
+    x+44.5,
+    y+80,
+    {align:"center"}
+   );
+  }
+
+  pdf.save("QR_KELAS_"+selectedClass+".pdf");
+
+  alert(
+   "Berhasil mengunduh "+
+   list.length+
+   " QR siswa kelas "+
+   selectedClass+"."
+  );
+
+ }catch(e){
+  console.error(e);
+  alert("Download gagal: "+e.message);
+ }finally{
+  setBusy(button,false);
+ }
+}
+
+/* =====================================================
+   IMPOR EXCEL
+===================================================== */
+
+async function importExcel(){
+ checkLogin();
+
+ const file=el("excelFile").files[0];
+
+ if(!file){
+  alert("Pilih file Excel terlebih dahulu.");
+  return;
+ }
+
+ if(!window.XLSX){
+  alert("Library Excel belum dimuat.");
+  return;
+ }
+
+ const button=el("importBtn");
+ setBusy(button,true,"Mengimpor...");
+
+ try{
+  const buffer=await file.arrayBuffer();
+
+  const workbook=XLSX.read(buffer,{type:"array"});
+
+  const sheet=workbook.Sheets[workbook.SheetNames[0]];
+
+  const rows=XLSX.utils.sheet_to_json(sheet,{defval:""});
+
+  if(!rows.length){
+   throw new Error("File Excel kosong.");
+  }
+
+  const normalize=v=>
+   String(v??"")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s._/-]+/g,"");
+
+  const imported=[];
+  const existing=new Set(
+   students.map(s=>String(s.nis).trim())
+  );
+
+  let skipped=0;
+
+  for(const row of rows){
+   const keys=Object.keys(row);
+
+   const findValue=names=>{
+    const key=keys.find(k=>names.includes(normalize(k)));
+    return key?String(row[key]??"").trim():"";
+   };
+
+   const nama=findValue(["nama","namasiswa"]);
+   const kelas=findValue(["kelas","rombel"]);
+   const nis=findValue(["nis","nomorinduksiswa"]);
+
+   if(!nama||!kelas||!nis||existing.has(nis)){
+    skipped++;
+    continue;
+   }
+
+   imported.push({
+    teacher_id:currentUser.id,
+    nama,
+    kelas,
+    nis
+   });
+
+   existing.add(nis);
+  }
+
+  if(!imported.length){
+   throw new Error(
+    "Tidak ada data baru. Periksa kolom Nama, Kelas, dan NIS."
+   );
+  }
+
+  for(let i=0;i<imported.length;i+=200){
+   const {error}=await client
+    .from("students")
+    .insert(imported.slice(i,i+200));
+
+   if(error)throw error;
+  }
+
+  await loadData();
+
+  el("excelFile").value="";
+
+  alert(
+   imported.length+
+   " siswa berhasil diimpor.\n"+
+   "Data dilewati: "+
+   skipped
+  );
+
+ }catch(e){
+  console.error(e);
+  alert("Impor gagal: "+e.message);
+ }finally{
+  setBusy(button,false);
+ }
+}
+
+/* =====================================================
+   SIMPAN ABSENSI
+===================================================== */
+
+async function saveAttendance(studentId,status){
+ checkLogin();
+
+ if(!studentId||!status){
+  throw new Error("Data absensi tidak lengkap.");
+ }
+
+ const student=students.find(s=>
+  String(s.id)===String(studentId)
+ );
+
+ if(!student){
+  throw new Error("Siswa tidak ditemukan.");
+ }
+
+ const tanggal=todayLocal();
+
+ const {data,error:checkError}=await client
+  .from("attendance")
+  .select("id")
+  .eq("teacher_id",currentUser.id)
+  .eq("student_id",studentId)
+  .eq("tanggal",tanggal)
+  .limit(1);
+
+ if(checkError)throw checkError;
+
+ if(data&&data.length){
+  const {error}=await client
+   .from("attendance")
+   .update({status})
+   .eq("id",data[0].id)
+   .eq("teacher_id",currentUser.id);
+
+  if(error)throw error;
+
+ }else{
+  const {error}=await client
+   .from("attendance")
+   .insert({
+    teacher_id:currentUser.id,
+    student_id:studentId,
+    tanggal,
+    status
+   });
+
+  if(error)throw error;
+ }
+
+ await loadData();
+}
+
+async function manualAttendance(){
+ const id=el("manualStudent").value;
+ const status=el("manualStatus").value;
+
+ if(!id){
+  alert("Pilih siswa terlebih dahulu.");
+  return;
+ }
+
+ const button=el("saveManualBtn");
+ setBusy(button,true,"Menyimpan...");
+
+ try{
+  await saveAttendance(id,status);
+  alert("Absensi berhasil disimpan.");
+ }catch(e){
+  alert("Gagal menyimpan: "+e.message);
+ }finally{
+  setBusy(button,false);
+ }
+}
+
+/* =====================================================
+   SCAN QR
+===================================================== */
+
+async function startScanner(){
+ if(scannerRunning||scannerStarting)return;
+
+ if(!window.Html5Qrcode){
+  alert("Library scanner gagal dimuat.");
+  return;
+ }
+
+ scannerStarting=true;
+
+ const button=el("startScanBtn");
+
+ setBusy(button,true,"Mengaktifkan kamera...");
+
+ try{
+  html5QrCode=new Html5Qrcode("reader");
+
+  const cameras=await Html5Qrcode.getCameras();
+
+  if(!cameras||!cameras.length){
+   throw new Error("Kamera tidak ditemukan.");
+  }
+
+  const camera=
+   cameras.find(c=>/back|rear|environment/i.test(c.label))||
+   cameras[cameras.length-1];
+
+  await html5QrCode.start(
+   camera.id,
+   {
+    fps:10,
+    qrbox:{width:230,height:230},
+    aspectRatio:1
+   },
+
+   async decodedText=>{
+    if(scanProcessing)return;
+
+    const now=Date.now();
+
+    if(
+     decodedText===lastScanned&&
+     now-lastScanTime<4000
+    ){
+     return;
+    }
+
+    scanProcessing=true;
+    lastScanned=decodedText;
+    lastScanTime=now;
+
+    try{
+     const text=decodedText.trim();
+
+     const id=text.startsWith("ABSENSI:")
+      ?text.substring(8).trim()
+      :text;
+
+     const student=students.find(s=>
+      String(s.id)===id
+     );
+
+     if(!student){
+      showMessage(
+       "scanMessage",
+       "QR tidak dikenali atau bukan milik akun ini.",
+       true
+      );
+      return;
+     }
+
+     await saveAttendance(student.id,"Hadir");
+
+     showMessage(
+      "scanMessage",
+      "BERHASIL! "+
+      student.nama+
+      " ("+
+      student.kelas+
+      ") tercatat HADIR."
+     );
+
+    }catch(e){
+     showMessage(
+      "scanMessage",
+      "Gagal menyimpan: "+e.message,
+      true
+     );
+    }finally{
+     await wait(1200);
+     scanProcessing=false;
+    }
+   },
+
+   ()=>{}
+  );
+
+  scannerRunning=true;
+
+  showMessage(
+   "scanMessage",
+   "Kamera aktif. Arahkan QR siswa ke kamera."
+  );
+
+ }catch(e){
+  scannerRunning=false;
+
+  if(html5QrCode){
+   try{
+    if(html5QrCode.isScanning){
+     await html5QrCode.stop();
+    }
+
+    await html5QrCode.clear();
+   }catch(x){}
+  }
+
+  html5QrCode=null;
+
+  showMessage(
+   "scanMessage",
+   "Kamera gagal dibuka: "+e.message,
+   true
+  );
+
+ }finally{
+  scannerStarting=false;
+  setBusy(button,false);
+ }
+}
+
+async function stopScanner(){
+ if(scannerStarting){
+  showMessage(
+   "scanMessage",
+   "Kamera sedang dipersiapkan."
+  );
+  return;
+ }
+
+ if(!html5QrCode){
+  scannerRunning=false;
+  return;
+ }
+
+ try{
+  if(scannerRunning){
+   await html5QrCode.stop();
+  }
+
+  await html5QrCode.clear();
+
+ }catch(e){
+  console.warn(e);
+ }finally{
+  html5QrCode=null;
+  scannerRunning=false;
+  scanProcessing=false;
+
+  showMessage("scanMessage","Kamera dihentikan.");
+ }
+}
+
+/* =====================================================
+   REKAP HARIAN
+===================================================== */
+
+async function loadReport(){
+ if(!currentUser)return;
+
+ const tanggal=el("filterDate").value||todayLocal();
+ const kelas=el("filterClass").value;
+
+ try{
+  const {data,error}=await client
+   .from("attendance")
+   .select("*")
+   .eq("teacher_id",currentUser.id)
+   .eq("tanggal",tanggal);
+
+  if(error)throw error;
+
+  const map=new Map();
+
+  (data||[]).forEach(r=>{
+   map.set(String(r.student_id),r.status);
+  });
+
+  reportRows=students
+   .filter(s=>
+    !kelas||
+    normalizeClass(s.kelas)===normalizeClass(kelas)
+   )
+   .map(s=>({
+    ...s,
+    status:map.get(String(s.id))||"Belum Absen"
+   }));
+
+  el("reportTable").innerHTML=reportRows.map((s,i)=>`
+   <tr>
+    <td>${i+1}</td>
+    <td>${escapeHTML(s.nama)}</td>
+    <td>${escapeHTML(s.kelas)}</td>
+    <td>${escapeHTML(s.nis)}</td>
+    <td class="status">${escapeHTML(s.status)}</td>
+   </tr>
+  `).join("")||`
+   <tr><td colspan="5">Tidak ada data siswa.</td></tr>
+  `;
+
+  el("reportInfo").textContent=
+   "Tanggal: "+
+   formatDate(tanggal)+
+   " | Total siswa: "+
+   reportRows.length;
+
+ }catch(e){
+  console.error(e);
+  el("reportInfo").textContent=
+   "Gagal mengambil rekap: "+e.message;
+ }
+}
+
+function exportCSV(){
+ if(!reportRows.length){
+  alert("Tidak ada data untuk diekspor.");
+  return;
+ }
+
+ const rows=[
+  ["No","Nama","Kelas","NIS","Status"],
+  ...reportRows.map((s,i)=>[
+   i+1,
+   s.nama,
+   s.kelas,
+   s.nis,
+   s.status
+  ])
+ ];
+
+ const csv="\uFEFF"+rows.map(row=>
+  row.map(v=>
+   '"'+String(v??"").replace(/"/g,'""')+'"'
+  ).join(",")
+ ).join("\r\n");
+
+ const blob=new Blob(
+  [csv],
+  {type:"text/csv;charset=utf-8;"}
+ );
+
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+
+ a.href=url;
+ a.download=
+  "Rekap_Absensi_"+
+  (el("filterDate").value||todayLocal())+
+  ".csv";
+
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+
+ setTimeout(()=>URL.revokeObjectURL(url),3000);
+}
+
+/* =====================================================
+   REKAP BULANAN
+===================================================== */
+
+async function loadMonthlyReport(){
+ if(!currentUser)return;
+
+ const monthValue=el("filterMonth").value;
+ const kelas=el("monthlyClass").value;
+
+ if(!monthValue){
+  alert("Pilih bulan dan tahun terlebih dahulu.");
+  return;
+ }
+
+ const [year,month]=monthValue.split("-").map(Number);
+
+ const firstDate=
+  year+"-"+String(month).padStart(2,"0")+"-01";
+
+ const lastDay=new Date(year,month,0).getDate();
+
+ const lastDate=
+  year+"-"+String(month).padStart(2,"0")+"-"+
+  String(lastDay).padStart(2,"0");
+
+ try{
+  el("monthlyReportInfo").textContent=
+   "Sedang mengambil data absensi...";
+
+  const {data,error}=await client
+   .from("attendance")
+   .select("student_id,tanggal,status")
+   .eq("teacher_id",currentUser.id)
+   .gte("tanggal",firstDate)
+   .lte("tanggal",lastDate);
+
+  if(error)throw error;
+
+  const attendance=data||[];
+
+  const filtered=students.filter(s=>
+   !kelas||
+   normalizeClass(s.kelas)===normalizeClass(kelas)
+  );
+
+  monthlyRows=filtered.map((s,i)=>{
+   const records=attendance.filter(r=>
+    String(r.student_id)===String(s.id)
+   );
+
+   const count=status=>
+    records.filter(r=>
+     String(r.status||"").trim().toLowerCase()===
+     status.toLowerCase()
+    ).length;
+
+   return{
+    no:i+1,
+    nama:s.nama,
+    kelas:s.kelas,
+    nis:s.nis,
+    hadir:count("Hadir"),
+    izin:count("Izin"),
+    sakit:count("Sakit"),
+    alpa:count("Alpa")
+   };
+  });
+
+  renderMonthlyReport();
+
+ }catch(e){
+  console.error(e);
+
+  el("monthlyReportInfo").textContent=
+   "Gagal mengambil data: "+e.message;
+ }
+}
+
+function renderMonthlyReport(){
+ el("monthlyReportTable").innerHTML=monthlyRows.map(s=>`
+  <tr>
+   <td>${s.no}</td>
+   <td>${escapeHTML(s.nama)}</td>
+   <td>${escapeHTML(s.kelas)}</td>
+   <td>${escapeHTML(s.nis)}</td>
+   <td>${s.hadir}</td>
+   <td>${s.izin}</td>
+   <td>${s.sakit}</td>
+   <td>${s.alpa}</td>
+  </tr>
+ `).join("")||`
+  <tr><td colspan="8">Belum ada data siswa.</td></tr>
+ `;
+
+ const totals=monthlyRows.reduce((a,s)=>({
+  hadir:a.hadir+s.hadir,
+  izin:a.izin+s.izin,
+  sakit:a.sakit+s.sakit,
+  alpa:a.alpa+s.alpa
+ }),{
+  hadir:0,
+  izin:0,
+  sakit:0,
+  alpa:0
+ });
+
+ const [year,month]=el("filterMonth").value.split("-").map(Number);
+
+ const monthName=new Date(year,month-1,1).toLocaleDateString(
+  "id-ID",
+  {month:"long",year:"numeric"}
+ );
+
+ el("monthlyReportInfo").textContent=
+  "Bulan: "+monthName+
+  " | Total siswa: "+monthlyRows.length+
+  " | Hadir: "+totals.hadir+
+  " | Izin: "+totals.izin+
+  " | Sakit: "+totals.sakit+
+  " | Alpa: "+totals.alpa;
+}
+
+function exportMonthlyExcel(){
+ if(!monthlyRows.length){
+  alert("Tidak ada data rekap untuk diunduh.");
+  return;
+ }
+
+ if(!window.XLSX){
+  alert("Library Excel belum dimuat.");
+  return;
+ }
+
+ const monthValue=el("filterMonth").value;
+
+ if(!monthValue){
+  alert("Pilih bulan terlebih dahulu.");
+  return;
+ }
+
+ const [year,month]=monthValue.split("-").map(Number);
+
+ const monthName=new Date(year,month-1,1).toLocaleDateString(
+  "id-ID",
+  {month:"long",year:"numeric"}
+ );
+
+ const data=[
+  ["REKAP ABSENSI SISWA"],
+  ["SD ISLAM AL AZIZIYAH"],
+  ["Bulan",monthName],
+  ["Kelas",el("monthlyClass").value||"Semua Kelas"],
+  [],
+  ["No","Nama Siswa","Kelas","NIS","Hadir","Izin","Sakit","Alpa"],
+  ...monthlyRows.map(s=>[
+   s.no,
+   s.nama,
+   s.kelas,
+   s.nis,
+   s.hadir,
+   s.izin,
+   s.sakit,
+   s.alpa
+  ])
+ ];
+
+ const ws=XLSX.utils.aoa_to_sheet(data);
+
+ ws["!cols"]=[
+  {wch:6},
+  {wch:28},
+  {wch:10},
+  {wch:16},
+  {wch:10},
+  {wch:10},
+  {wch:10},
+  {wch:10}
+ ];
+
+ const wb=XLSX.utils.book_new();
+
+ XLSX.utils.book_append_sheet(
+  wb,
+  ws,
+  "Rekap Bulanan"
+ );
+
+ XLSX.writeFile(
+  wb,
+  "Rekap_Absensi_"+monthValue+".xlsx"
+ );
+}
+
+/* =====================================================
+   PENGUMPULAN TUGAS
+===================================================== */
+
+async function loadTaskSubmissions(){
+ checkLogin();
+
+ const title=el("taskTitle").value.trim();
+ const date=el("taskDate").value;
+ const kelas=el("taskClass").value;
+
+ if(!title||!date||!kelas){
+  alert("Lengkapi nama tugas, tanggal, dan kelas.");
+  return;
+ }
+
+ const button=el("loadTaskBtn");
+
+ setBusy(button,true,"Memuat data...");
+
+ try{
+  const {data,error}=await client
+   .from("task_submissions")
+   .select("*")
+   .eq("teacher_id",currentUser.id)
+   .eq("task_title",title)
+   .eq("task_date",date);
+
+  if(error)throw error;
+
+  const saved=new Map(
+   (data||[]).map(r=>[
+    String(r.student_id),
+    r.status
+   ])
+  );
+
+  taskRows=students
+   .filter(s=>
+    normalizeClass(s.kelas)===normalizeClass(kelas)
+   )
+   .map(s=>({
+    id:String(s.id),
+    nama:s.nama,
+    kelas:s.kelas,
+    nis:s.nis,
+    status:saved.get(String(s.id))||"Belum Mengumpulkan"
+   }));
+
+  renderTaskTable();
+
+  el("taskInfo").textContent=
+   "Tugas: "+title+
+   " | Tanggal: "+formatDate(date)+
+   " | Kelas: "+kelas;
+
+ }catch(e){
+  console.error(e);
+  alert("Gagal mengambil data tugas: "+e.message);
+ }finally{
+  setBusy(button,false);
+ }
+}
+
+function renderTaskTable(){
+ const done=taskRows.filter(r=>
+  r.status==="Sudah Mengumpulkan"
+ ).length;
+
+ el("taskTotal").textContent=taskRows.length;
+ el("taskDone").textContent=done;
+ el("taskNotDone").textContent=taskRows.length-done;
+
+ el("taskTable").innerHTML=taskRows.map((s,i)=>`
+  <tr>
+   <td>${i+1}</td>
+   <td>${escapeHTML(s.nama)}</td>
+   <td>${escapeHTML(s.kelas)}</td>
+   <td>${escapeHTML(s.nis)}</td>
+   <td
+    class="status"
+    style="color:${
+     s.status==="Sudah Mengumpulkan"?"#16a34a":"#dc2626"
+    }"
+   >
+    ${escapeHTML(s.status)}
+   </td>
+   <td>
+    <button
+     class="${s.status==="Sudah Mengumpulkan"?"orange":"green"}"
+     data-task-action="toggle"
+     data-id="${escapeHTML(s.id)}"
+    >
+     ${s.status==="Sudah Mengumpulkan"?"Batalkan":"Tandai Sudah"}
+    </button>
+   </td>
+  </tr>
+ `).join("")||`
+  <tr><td colspan="6">Tidak ada siswa pada kelas ini.</td></tr>
+ `;
+}
+
+async function toggleTaskSubmission(studentId){
+ checkLogin();
+
+ const row=taskRows.find(r=>
+  String(r.id)===String(studentId)
+ );
+
+ if(!row)return;
+
+ const title=el("taskTitle").value.trim();
+ const date=el("taskDate").value;
+
+ if(!title||!date){
+  alert("Pilih tugas terlebih dahulu.");
+  return;
+ }
+
+ const newStatus=
+  row.status==="Sudah Mengumpulkan"
+   ?"Belum Mengumpulkan"
+   :"Sudah Mengumpulkan";
+
+ try{
+  const {error}=await client
+   .from("task_submissions")
+   .upsert({
+    teacher_id:currentUser.id,
+    student_id:String(studentId),
+    task_title:title,
+    task_date:date,
+    status:newStatus,
+    updated_at:new Date().toISOString()
+   },{
+    onConflict:"teacher_id,student_id,task_title,task_date"
+   });
+
+  if(error)throw error;
+
+  row.status=newStatus;
+
+  renderTaskTable();
+
+ }catch(e){
+  alert("Gagal memperbarui status tugas: "+e.message);
+ }
+}
+
+/* =====================================================
+   DOWNLOAD REKAP TUGAS EXCEL
+===================================================== */
+
+function exportTaskExcel(){
+ try{
+  checkLogin();
+
+  if(!taskRows.length){
+   alert("Tampilkan daftar siswa untuk tugas terlebih dahulu.");
+   return;
+  }
+
+  if(!window.XLSX){
+   alert("Library Excel belum dimuat.");
+   return;
+  }
+
+  const title=el("taskTitle").value.trim();
+  const date=el("taskDate").value;
+  const kelas=el("taskClass").value;
+
+  const sudah=taskRows.filter(s=>
+   s.status==="Sudah Mengumpulkan"
+  ).length;
+
+  const belum=taskRows.length-sudah;
+
+  const data=[
+   ["REKAP PENGUMPULAN TUGAS SISWA"],
+   ["SD ISLAM AL AZIZIYAH"],
+   ["Nama Tugas",title],
+   ["Tanggal Tugas",date],
+   ["Kelas",kelas],
+   ["Total Siswa",taskRows.length],
+   ["Sudah Mengumpulkan",sudah],
+   ["Belum Mengumpulkan",belum],
+   [],
+   ["No","Nama Siswa","Kelas","NIS","Status Pengumpulan"],
+   ...taskRows.map((s,i)=>[
+    i+1,
+    s.nama,
+    s.kelas,
+    s.nis,
+    s.status
+   ])
+  ];
+
+  const ws=XLSX.utils.aoa_to_sheet(data);
+
+  ws["!cols"]=[
+   {wch:8},
+   {wch:38},
+   {wch:15},
+   {wch:22},
+   {wch:30}
+  ];
+
+  ws["!merges"]=[
+   {s:{r:0,c:0},e:{r:0,c:4}},
+   {s:{r:1,c:0},e:{r:1,c:4}}
+  ];
+
+  const wb=XLSX.utils.book_new();
+
+  XLSX.utils.book_append_sheet(
+   wb,
+   ws,
+   "Rekap Tugas"
+  );
+
+  const safeTitle=title.replace(/[^a-z0-9]/gi,"_");
+
+  XLSX.writeFile(
+   wb,
+   "Rekap_Tugas_"+safeTitle+"_"+date+"_"+kelas+".xlsx"
+  );
+
+ }catch(e){
+  console.error(e);
+  alert("Gagal mengunduh Excel: "+e.message);
+ }
+}
+
+/* =====================================================
+   PDF TUGAS - UKURAN F4
+   KERTAS 210 x 330 MM
+===================================================== */
+
+async function exportTaskPDF(preview=false){
+
+ let previewWindow=null;
+ let objectUrl=null;
+
+ const button=el(
+  preview?"previewTaskPdfBtn":"exportTaskPdfBtn"
+ );
+
+ if(preview){
+  previewWindow=window.open("about:blank","_blank");
+
+  if(!previewWindow){
+   alert("Izinkan pop-up browser untuk membuka preview PDF.");
+   return;
+  }
+
+  previewWindow.document.write(`
+   <!DOCTYPE html>
+   <html>
+   <head><title>Preview PDF</title></head>
+   <body style="font-family:Arial;text-align:center;padding:30px">
+    Sedang membuat PDF...
+   </body>
+   </html>
+  `);
+ }
+
+ try{
+  checkLogin();
+
+  if(!taskRows.length){
+   throw new Error(
+    "Tampilkan daftar siswa untuk tugas terlebih dahulu."
+   );
+  }
+
+  const title=el("taskTitle").value.trim();
+  const date=el("taskDate").value;
+  const kelas=el("taskClass").value;
+
+  if(!title||!date||!kelas){
+   throw new Error("Lengkapi nama tugas, tanggal, dan kelas.");
+  }
+
+  if(!window.jspdf){
+   throw new Error("Library PDF belum dimuat.");
+  }
+
+  setBusy(button,true,"Membuat PDF...");
+
+  const {jsPDF}=window.jspdf;
+
+  // Ukuran kertas F4 portrait
+  const PAGE_WIDTH=210;
+  const PAGE_HEIGHT=330;
+  const MARGIN=10;
+  const TABLE_WIDTH=190;
+
+  const pdf=new jsPDF({
+   orientation:"portrait",
+   unit:"mm",
+   format:[210,330],
+   compress:true
+  });
+
+  // Jumlah lebar kolom tepat 190 mm
+  const colWidths=[12,75,22,32,49];
+
+  const headers=[
+   "No",
+   "Nama Siswa",
+   "Kelas",
+   "NIS",
+   "Keterangan"
+  ];
+
+  const sudah=taskRows.filter(s=>
+   s.status==="Sudah Mengumpulkan"
+  ).length;
+
+  const belum=taskRows.length-sudah;
+
+  // Memuat kop sekolah dari folder index.html
+  let kopData=null;
+  let kopFormat="PNG";
+
+  try{
+   const response=await fetch("./kop.png",{cache:"no-cache"});
+
+   if(response.ok){
+    const blob=await response.blob();
+
+    kopData=await new Promise((resolve,reject)=>{
+     const reader=new FileReader();
+     reader.onload=()=>resolve(reader.result);
+     reader.onerror=reject;
+     reader.readAsDataURL(blob);
+    });
+
+    if(blob.type==="image/jpeg"){
+     kopFormat="JPEG";
+    }
+   }
+  }catch(e){
+   console.warn("Kop sekolah tidak ditemukan:",e);
+  }
+
+  // Menggambar kop dan judul setiap halaman
+  function drawHeader(){
+
+   let y=12;
+
+   if(kopData){
+    try{
+     const props=pdf.getImageProperties(kopData);
+
+     const imageWidth=TABLE_WIDTH;
+     const imageHeight=Math.min(
+      imageWidth*props.height/props.width,
+      38
+     );
+
+     pdf.addImage(
+      kopData,
+      kopFormat,
+      MARGIN,
+      8,
+      imageWidth,
+      imageHeight
+     );
+
+     y=8+imageHeight+7;
+
+    }catch(e){
+     console.warn("Gagal memasang kop sekolah:",e);
+    }
+   }
+
+   // Judul
+   pdf.setTextColor(0,0,0);
+   pdf.setFont("helvetica","bold");
+   pdf.setFontSize(13);
+
+   const titleLines=pdf.splitTextToSize(
+    "REKAP PENGUMPULAN TUGAS SISWA",
+    TABLE_WIDTH
+   );
+
+   pdf.text(
+    titleLines,
+    PAGE_WIDTH/2,
+    y+5,
+    {align:"center"}
+   );
+
+   y+=Math.max(8,titleLines.length*6);
+
+   // Informasi tugas
+   pdf.setFont("helvetica","normal");
+   pdf.setFontSize(9);
+
+   const taskLines=pdf.splitTextToSize(
+    "Nama Tugas: "+title,
+    TABLE_WIDTH
+   );
+
+   pdf.text(taskLines,MARGIN,y+5);
+   y+=Math.max(7,taskLines.length*4);
+
+   pdf.text(
+    "Tanggal: "+formatDate(date),
+    MARGIN,
+    y+5
+   );
+
+   y+=7;
+
+   pdf.text(
+    "Kelas: "+kelas,
+    MARGIN,
+    y+5
+   );
+
+   y+=9;
+
+   // Ringkasan
+   pdf.setFont("helvetica","bold");
+   pdf.setFontSize(9);
+
+   pdf.text(
+    "Total Siswa: "+taskRows.length,
+    MARGIN,
+    y+4
+   );
+
+   pdf.text(
+    "Sudah Mengumpulkan: "+sudah,
+    65,
+    y+4
+   );
+
+   pdf.text(
+    "Belum Mengumpulkan: "+belum,
+    135,
+    y+4
+   );
+
+   y+=11;
+
+   // Kepala tabel
+   let x=MARGIN;
+   const tableY=y;
+
+   pdf.setDrawColor(0,0,0);
+   pdf.setLineWidth(0.3);
+   pdf.setFillColor(224,242,254);
+
+   for(let i=0;i<headers.length;i++){
+
+    pdf.rect(
+     x,
+     tableY,
+     colWidths[i],
+     11,
+     "FD"
+    );
+
+    x+=colWidths[i];
+   }
+
+   x=MARGIN;
+
+   pdf.setFont("helvetica","bold");
+   pdf.setFontSize(8);
+   pdf.setTextColor(0,0,0);
+
+   for(let i=0;i<headers.length;i++){
+
+    const lines=pdf.splitTextToSize(
+     headers[i],
+     colWidths[i]-2
+    );
+
+    pdf.text(
+     lines,
+     x+colWidths[i]/2,
+     tableY+7,
+     {align:"center"}
+    );
+
+    x+=colWidths[i];
+   }
+
+   return tableY+11;
+  }
+
+  // Footer setiap halaman
+  function drawFooter(){
+
+   pdf.setDrawColor(180,180,180);
+   pdf.setLineWidth(0.2);
+
+   pdf.line(
+    MARGIN,
+    PAGE_HEIGHT-13,
+    PAGE_WIDTH-MARGIN,
+    PAGE_HEIGHT-13
+   );
+
+   pdf.setFont("helvetica","normal");
+   pdf.setFontSize(8);
+   pdf.setTextColor(70,70,70);
+
+   pdf.text(
+    "SD Islam Al Aziziyah",
+    PAGE_WIDTH/2,
+    PAGE_HEIGHT-7,
+    {align:"center"}
+   );
+  }
+
+  // Header halaman pertama
+  let y=drawHeader();
+
+  // Area maksimum isi tabel
+  const bottomLimit=PAGE_HEIGHT-17;
+
+  // Cetak seluruh data siswa
+  for(let i=0;i<taskRows.length;i++){
+
+   const s=taskRows[i];
+
+   const cells=[
+    String(i+1),
+    String(s.nama||"-"),
+    String(s.kelas||"-"),
+    String(s.nis||"-"),
+    String(s.status||"Belum Mengumpulkan")
+   ];
+
+   const wrapped=cells.map((value,index)=>
+    pdf.splitTextToSize(
+     value,
+     colWidths[index]-4
+    )
+   );
+
+   const rowHeight=Math.max(
+    10,
+    ...wrapped.map(lines=>lines.length*4+4)
+   );
+
+   // Jika baris tidak muat, pindah halaman
+   if(y+rowHeight>bottomLimit){
+
+    drawFooter();
+
+    pdf.addPage(
+     [210,330],
+     "portrait"
+    );
+
+    y=drawHeader();
+   }
+
+   let x=MARGIN;
+
+   for(let index=0;index<cells.length;index++){
+
+    pdf.setDrawColor(0,0,0);
+    pdf.setLineWidth(0.25);
+    pdf.setFillColor(255,255,255);
+
+    pdf.rect(
+     x,
+     y,
+     colWidths[index],
+     rowHeight,
+     "FD"
+    );
+
+    pdf.setFont("helvetica","normal");
+    pdf.setFontSize(8);
+    pdf.setTextColor(0,0,0);
+
+    // Posisi vertikal teks di tengah baris
+    const textHeight=wrapped[index].length*4;
+    const textY=y+(rowHeight-textHeight)/2+3;
+
+    pdf.text(
+     wrapped[index],
+     x+2,
+     textY
+    );
+
+    x+=colWidths[index];
+   }
+
+   y+=rowHeight;
+  }
+
+  // Footer halaman terakhir
+  drawFooter();
+
+  // Nama file
+  const safeTitle=title.replace(/[^a-z0-9]/gi,"_");
+
+  const filename=
+   "Rekap_Tugas_"+
+   safeTitle+
+   "_"+
+   date+
+   "_"+
+   kelas+
+   ".pdf";
+
+  if(preview){
+
+   const blob=pdf.output("blob");
+
+   objectUrl=URL.createObjectURL(blob);
+
+   previewWindow.location.href=objectUrl;
+
+   setTimeout(()=>{
+    if(objectUrl){
+     URL.revokeObjectURL(objectUrl);
+     objectUrl=null;
+    }
+   },600000);
+
+  }else{
+
+   pdf.save(filename);
+  }
+
+ }catch(e){
+
+  console.error("Kesalahan PDF:",e);
+
+  if(previewWindow&&!previewWindow.closed){
+   previewWindow.close();
+  }
+
+  alert("Gagal membuat PDF: "+e.message);
+
+ }finally{
+
+  setBusy(button,false);
+ }
+}
+
+/* =====================================================
+   PINDAH TAB
+===================================================== */
+
+async function openTab(tab){
+
+ if(tab!=="scanner"){
+  await stopScanner();
+ }
+
+ document.querySelectorAll(".tabSection").forEach(s=>
+  s.classList.add("hidden")
+ );
+
+ document.querySelectorAll("[data-tab]").forEach(b=>
+  b.classList.remove("active")
+ );
+
+ const target=el(tab);
+
+ if(target){
+  target.classList.remove("hidden");
+ }
+
+ const active=document.querySelector(
+  '[data-tab="'+tab+'"]'
+ );
+
+ if(active){
+  active.classList.add("active");
+ }
+
+ if(tab==="report"){
+  await loadReport();
+ }
+
+ if(tab==="tasks"){
+  taskRows=[];
+  renderTaskTable();
+ }
+}
+
+/* =====================================================
+   EVENT LISTENERS
+===================================================== */
+
+el("loginBtn").addEventListener("click",login);
+el("logoutBtn").addEventListener("click",logout);
+
+el("addStudentBtn").addEventListener("click",addStudent);
+el("importBtn").addEventListener("click",importExcel);
+
+el("downloadAllQR").addEventListener(
+ "click",
+ downloadAllPDF
+);
+
+el("saveManualBtn").addEventListener(
+ "click",
+ manualAttendance
+);
+
+el("startScanBtn").addEventListener(
+ "click",
+ startScanner
+);
+
+el("stopScanBtn").addEventListener(
+ "click",
+ stopScanner
+);
+
+el("filterBtn").addEventListener(
+ "click",
+ loadReport
+);
+
+el("exportBtn").addEventListener(
+ "click",
+ exportCSV
+);
+
+el("monthlyFilterBtn").addEventListener(
+ "click",
+ loadMonthlyReport
+);
+
+el("monthlyExportBtn").addEventListener(
+ "click",
+ exportMonthlyExcel
+);
+
+el("loadTaskBtn").addEventListener(
+ "click",
+ loadTaskSubmissions
+);
+
+el("exportTaskExcelBtn").addEventListener(
+ "click",
+ exportTaskExcel
+);
+
+/*
+ * Tombol preview PDF.
+ */
+el("previewTaskPdfBtn").addEventListener(
+ "click",
+ ()=>{
+  exportTaskPDF(true);
+ }
+);
+
+/*
+ * Tombol download PDF.
+ */
+el("exportTaskPdfBtn").addEventListener(
+ "click",
+ ()=>{
+  exportTaskPDF(false);
+ }
+);
+
+el("searchStudent").addEventListener(
+ "input",
+ renderStudents
+);
+
+/*
+ * Tombol status pengumpulan tugas.
+ */
+el("taskTable").addEventListener("click",event=>{
+
+ const button=event.target.closest(
+  "button[data-task-action]"
+ );
+
+ if(!button)return;
+
+ if(button.dataset.taskAction==="toggle"){
+  toggleTaskSubmission(button.dataset.id);
+ }
+});
+
+/*
+ * Login dengan tombol Enter.
+ */
+el("password").addEventListener("keydown",event=>{
+ if(event.key==="Enter"){
+  login();
+ }
+});
+
+/*
+ * Navigasi tab.
+ */
+document.querySelectorAll("[data-tab]").forEach(button=>{
+ button.addEventListener(
+  "click",
+  ()=>openTab(button.dataset.tab)
+ );
+});
+
+/*
+ * Tombol QR dan hapus siswa.
+ */
+el("studentTable").addEventListener("click",event=>{
+
+ const button=event.target.closest(
+  "button[data-action]"
+ );
+
+ if(!button)return;
+
+ const id=button.dataset.id;
+
+ if(button.dataset.action==="qr"){
+  showQR(id);
+ }
+
+ if(button.dataset.action==="delete"){
+  deleteStudent(id);
+ }
+});
+
+/* =====================================================
+   TANGGAL DEFAULT
+===================================================== */
+
+fillClassSelects();
+
+el("filterDate").value=todayLocal();
+el("filterMonth").value=todayLocal().slice(0,7);
+el("taskDate").value=todayLocal();
+
+/* =====================================================
+   INISIALISASI APLIKASI
+===================================================== */
+
+async function initialize(){
+
+ try{
+  const {data,error}=await client.auth.getSession();
+
+  if(error)throw error;
+
+  if(data.session){
+
+   currentUser=data.session.user;
+
+   try{
+    await showApp();
+
+   }catch(e){
+
+    console.error(
+     "Gagal memuat aplikasi:",
+     e
+    );
+
+    el("appPanel").classList.add("hidden");
+    el("loginPanel").classList.remove("hidden");
+
+    showMessage(
+     "loginMessage",
+     "Sesi ditemukan, tetapi aplikasi gagal dimuat: "+
+     e.message,
+     true
+    );
+   }
+  }
+
+ }catch(e){
+
+  console.error("Inisialisasi:",e);
+
+  showMessage(
+   "loginMessage",
+   "Gagal memuat aplikasi: "+e.message,
+   true
+  );
+ }
+}
+
+/*
+ * Pantau perubahan status login.
+ */
+client.auth.onAuthStateChange((event,session)=>{
+
+ if(event==="SIGNED_OUT"){
+  currentUser=null;
+  currentProfile=null;
+ }
+});
+
+/*
+ * Jalankan aplikasi.
+ */
+initialize();
+
+</script>
+</body>
+</html>
